@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -28,12 +29,18 @@ namespace RealmeRecoveryTool
         private readonly Label status = new Label();
         private string adbPath;
         private string fastbootPath;
+        private readonly ProgressBar installProgress = new ProgressBar();
+        private readonly Label installStatus = new Label();
+        private Button installButton;
+        private Button stopButton;
+        private BackgroundWorker installWorker;
+        private const string PlatformToolsUrl = "https://dl.google.com/android/repository/platform-tools-latest-windows.zip";
 
         public MainForm()
         {
             Text = "Realme Recovery Tool — проверка подключения";
-            MinimumSize = new Size(700, 560);
-            Size = new Size(780, 650);
+            MinimumSize = new Size(720, 650);
+            Size = new Size(800, 730);
             StartPosition = FormStartPosition.CenterScreen;
             BackColor = Color.FromArgb(245, 246, 250);
             Font = new Font("Segoe UI", 9F);
@@ -58,9 +65,32 @@ namespace RealmeRecoveryTool
 
             AddButton("Диагностика Recovery Loop", 20, 209, 260, 42, delegate { DiagnoseRecoveryLoop(); });
 
+            installStatus.Text = "ADB/Fastboot: подготовка...";
+            installStatus.SetBounds(22, 258, 700, 22);
+            Controls.Add(installStatus);
+
+            installProgress.SetBounds(22, 283, 710, 22);
+            installProgress.Minimum = 0;
+            installProgress.Maximum = 100;
+            installProgress.Value = 0;
+            Controls.Add(installProgress);
+
+            installButton = new Button();
+            installButton.Text = "Установить / продолжить";
+            installButton.SetBounds(22, 312, 190, 34);
+            installButton.Click += delegate { StartPlatformToolsInstall(); };
+            Controls.Add(installButton);
+
+            stopButton = new Button();
+            stopButton.Text = "Остановить загрузку";
+            stopButton.SetBounds(222, 312, 180, 34);
+            stopButton.Enabled = false;
+            stopButton.Click += delegate { StopPlatformToolsInstall(); };
+            Controls.Add(stopButton);
+
             Label note = new Label();
             note.Text = "Диагностика только читает состояние подключения и свойства системы — ничего не прошивает и не стирает.";
-            note.SetBounds(22, 258, 690, 30);
+            note.SetBounds(22, 352, 710, 28);
             Controls.Add(note);
 
             log.Multiline = true;
@@ -68,12 +98,23 @@ namespace RealmeRecoveryTool
             log.ScrollBars = ScrollBars.Vertical;
             log.Font = new Font("Consolas", 9F);
             log.BackColor = Color.White;
-            log.SetBounds(20, 295, 710, 300);
+            log.SetBounds(20, 385, 740, 300);
             log.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             Controls.Add(log);
 
             Log("Проверяю Android Platform-Tools...");
-            EnsurePlatformTools();
+            if (FindTool("adb.exe") != null && FindTool("fastboot.exe") != null)
+            {
+                installStatus.Text = "ADB/Fastboot уже установлены.";
+                installProgress.Value = 100;
+                installButton.Enabled = false;
+                Log("ADB и Fastboot уже установлены.");
+            }
+            else
+            {
+                installStatus.Text = "Готово к автоматической загрузке официальных Platform-Tools.";
+                Shown += delegate { StartPlatformToolsInstall(); };
+            }
             Log("Подключите телефон USB-кабелем, разблокируйте его и подтвердите запрос «Разрешить USB-отладку».");
         }
 
@@ -91,74 +132,206 @@ namespace RealmeRecoveryTool
             log.AppendText("[" + DateTime.Now.ToString("HH:mm:ss") + "] " + value + Environment.NewLine);
         }
 
-        private void EnsurePlatformTools()
+        private string GetToolsDirectory()
         {
-            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-            string toolsDir = Path.Combine(baseDir, "platform-tools");
-            string adb = Path.Combine(toolsDir, "adb.exe");
-            string fastboot = Path.Combine(toolsDir, "fastboot.exe");
+            return Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "RealmeRecoveryTool",
+                "platform-tools");
+        }
 
-            if (File.Exists(adb) && File.Exists(fastboot))
+        private string GetPartialZipPath()
+        {
+            string folder = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "RealmeRecoveryTool");
+            Directory.CreateDirectory(folder);
+            return Path.Combine(folder, "platform-tools-latest-windows.zip.part");
+        }
+
+        private void StartPlatformToolsInstall()
+        {
+            if (installWorker != null && installWorker.IsBusy) return;
+
+            if (File.Exists(Path.Combine(GetToolsDirectory(), "adb.exe")) &&
+                File.Exists(Path.Combine(GetToolsDirectory(), "fastboot.exe")))
             {
-                Log("ADB и Fastboot уже установлены.");
+                installStatus.Text = "ADB/Fastboot уже установлены.";
+                installProgress.Value = 100;
+                installButton.Enabled = false;
+                stopButton.Enabled = false;
                 return;
             }
 
-            string zipPath = Path.Combine(Path.GetTempPath(), "realme-platform-tools.zip");
-            const string downloadUrl = "https://dl.google.com/android/repository/platform-tools-latest-windows.zip";
-
-            try
+            installWorker = new BackgroundWorker();
+            installWorker.WorkerReportsProgress = true;
+            installWorker.WorkerSupportsCancellation = true;
+            installWorker.DoWork += delegate(object sender, DoWorkEventArgs e)
             {
-                Log("Скачиваю официальные Android Platform-Tools с серверов Google...");
-                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
-                using (WebClient client = new WebClient())
+                BackgroundWorker worker = (BackgroundWorker)sender;
+                DownloadAndInstallPlatformTools(worker, e);
+            };
+            installWorker.ProgressChanged += delegate(object sender, ProgressChangedEventArgs e)
+            {
+                int value = Math.Max(0, Math.Min(100, e.ProgressPercentage));
+                installProgress.Value = value;
+                if (e.UserState != null) installStatus.Text = Convert.ToString(e.UserState);
+            };
+            installWorker.RunWorkerCompleted += delegate(object sender, RunWorkerCompletedEventArgs e)
+            {
+                installButton.Enabled = true;
+                stopButton.Enabled = false;
+
+                if (e.Cancelled)
                 {
-                    client.Headers.Add("User-Agent", "RealmeRecoveryTool");
-                    client.DownloadFile(downloadUrl, zipPath);
+                    installStatus.Text = "Загрузка остановлена. Можно продолжить с того же места.";
+                    Log("Загрузка остановлена пользователем. Частичный файл сохранён для продолжения.");
                 }
-
-                Log("Распаковываю ADB и Fastboot...");
-                Directory.CreateDirectory(baseDir);
-                using (FileStream stream = File.OpenRead(zipPath))
-                using (ZipArchive archive = new ZipArchive(stream, ZipArchiveMode.Read))
+                else if (e.Error != null)
                 {
-                    string root = Path.GetFullPath(baseDir);
-                    foreach (ZipArchiveEntry entry in archive.Entries)
+                    installStatus.Text = "Не удалось установить Platform-Tools. Можно повторить попытку.";
+                    Log("Ошибка установки Platform-Tools: " + e.Error.Message);
+                    MessageBox.Show("Не удалось установить ADB/Fastboot:\n" + e.Error.Message +
+                        "\n\nНажмите «Установить / продолжить», чтобы повторить попытку.",
+                        "Ошибка установки", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+                else
+                {
+                    installProgress.Value = 100;
+                    installStatus.Text = "ADB и Fastboot установлены.";
+                    installButton.Enabled = false;
+                    Log("ADB и Fastboot успешно установлены.");
+                    adbPath = FindTool("adb.exe");
+                    fastbootPath = FindTool("fastboot.exe");
+                }
+            };
+
+            installButton.Enabled = false;
+            stopButton.Enabled = true;
+            installStatus.Text = "Подключение к серверу Google...";
+            Log("Начинаю загрузку официальных Android Platform-Tools. Загрузку можно остановить и продолжить.");
+            installWorker.RunWorkerAsync();
+        }
+
+        private void StopPlatformToolsInstall()
+        {
+            if (installWorker != null && installWorker.IsBusy)
+            {
+                stopButton.Enabled = false;
+                installStatus.Text = "Останавливаю загрузку и сохраняю уже скачанные данные...";
+                installWorker.CancelAsync();
+            }
+        }
+
+        private void DownloadAndInstallPlatformTools(BackgroundWorker worker, DoWorkEventArgs e)
+        {
+            ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
+            string partialZip = GetPartialZipPath();
+            long existing = File.Exists(partialZip) ? new FileInfo(partialZip).Length : 0;
+
+            HttpWebRequest request = (HttpWebRequest)WebRequest.Create(PlatformToolsUrl);
+            request.UserAgent = "RealmeRecoveryTool";
+            request.AllowAutoRedirect = true;
+            if (existing > 0) request.AddRange(existing);
+
+            using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
+            {
+                bool append = existing > 0 && response.StatusCode == HttpStatusCode.PartialContent;
+                if (!append) existing = 0;
+
+                long responseLength = response.ContentLength;
+                long totalLength = responseLength > 0 ? existing + responseLength : -1;
+                long downloaded = existing;
+                byte[] buffer = new byte[64 * 1024];
+
+                using (Stream input = response.GetResponseStream())
+                using (FileStream output = new FileStream(partialZip,
+                    append ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    int read;
+                    while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
                     {
-                        string relative = entry.FullName.Replace('/', Path.DirectorySeparatorChar);
-                        if (!relative.StartsWith("platform-tools" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-                            continue;
-
-                        string destination = Path.GetFullPath(Path.Combine(baseDir, relative));
-                        if (!destination.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-                            throw new InvalidDataException("Недопустимый путь внутри архива.");
-
-                        if (String.IsNullOrEmpty(entry.Name))
+                        if (worker.CancellationPending)
                         {
-                            Directory.CreateDirectory(destination);
+                            output.Flush();
+                            e.Cancel = true;
+                            return;
                         }
-                        else
-                        {
-                            Directory.CreateDirectory(Path.GetDirectoryName(destination));
-                            entry.ExtractToFile(destination, true);
-                        }
+
+                        output.Write(buffer, 0, read);
+                        downloaded += read;
+
+                        int percent = totalLength > 0
+                            ? (int)Math.Min(99, downloaded * 100L / totalLength)
+                            : 0;
+                        string progressText = totalLength > 0
+                            ? "Скачивание: " + percent + "% (" + FormatBytes(downloaded) + " из " + FormatBytes(totalLength) + ")"
+                            : "Скачивание: " + FormatBytes(downloaded);
+                        worker.ReportProgress(percent, progressText);
                     }
                 }
+            }
 
-                if (!File.Exists(adb) || !File.Exists(fastboot))
-                    throw new FileNotFoundException("В загруженном архиве не найдены adb.exe и fastboot.exe.");
+            if (worker.CancellationPending)
+            {
+                e.Cancel = true;
+                return;
+            }
 
-                Log("Android Platform-Tools успешно установлены в папку platform-tools.");
-            }
-            catch (Exception ex)
+            worker.ReportProgress(99, "Распаковка ADB и Fastboot...");
+            string toolsDir = GetToolsDirectory();
+            string toolsParent = Path.GetDirectoryName(toolsDir);
+            Directory.CreateDirectory(toolsParent);
+
+            using (FileStream stream = File.OpenRead(partialZip))
+            using (ZipArchive archive = new ZipArchive(stream, ZipArchiveMode.Read))
             {
-                Log("Не удалось автоматически установить Platform-Tools: " + ex.Message);
-                Log("Проверьте интернет и повторно запустите программу.");
+                string root = Path.GetFullPath(toolsParent) + Path.DirectorySeparatorChar;
+                foreach (ZipArchiveEntry entry in archive.Entries)
+                {
+                    if (worker.CancellationPending)
+                    {
+                        e.Cancel = true;
+                        return;
+                    }
+
+                    string normalized = entry.FullName.Replace('/', Path.DirectorySeparatorChar);
+                    string prefix = "platform-tools" + Path.DirectorySeparatorChar;
+                    if (!normalized.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    string relative = normalized.Substring(prefix.Length);
+                    if (String.IsNullOrEmpty(relative)) continue;
+
+                    string destination = Path.GetFullPath(Path.Combine(toolsParent, "platform-tools", relative));
+                    if (!destination.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("В архиве обнаружен недопустимый путь.");
+
+                    if (String.IsNullOrEmpty(entry.Name))
+                    {
+                        Directory.CreateDirectory(destination);
+                    }
+                    else
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(destination));
+                        entry.ExtractToFile(destination, true);
+                    }
+                }
             }
-            finally
-            {
-                try { if (File.Exists(zipPath)) File.Delete(zipPath); } catch { }
-            }
+
+            if (!File.Exists(Path.Combine(toolsDir, "adb.exe")) ||
+                !File.Exists(Path.Combine(toolsDir, "fastboot.exe")))
+                throw new FileNotFoundException("В архиве Google не найдены adb.exe и fastboot.exe.");
+
+            try { File.Delete(partialZip); } catch { }
+            worker.ReportProgress(100, "ADB и Fastboot установлены.");
+        }
+
+        private string FormatBytes(long bytes)
+        {
+            if (bytes >= 1024L * 1024L)
+                return (bytes / (1024.0 * 1024.0)).ToString("0.0") + " МБ";
+            return (bytes / 1024.0).ToString("0.0") + " КБ";
         }
 
         private string FindTool(string name)
@@ -166,7 +339,8 @@ namespace RealmeRecoveryTool
             string baseDir = AppDomain.CurrentDomain.BaseDirectory;
             string[] candidates = {
                 Path.Combine(baseDir, name),
-                Path.Combine(baseDir, "platform-tools", name)
+                Path.Combine(baseDir, "platform-tools", name),
+                Path.Combine(GetToolsDirectory(), name)
             };
             foreach (string candidate in candidates)
                 if (File.Exists(candidate)) return candidate;
@@ -436,7 +610,16 @@ namespace RealmeRecoveryTool
                     MessageBox.Show("Телефон не авторизован или не подключён через ADB. Сначала нажмите «Проверить подключение».", "Нет подключения", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
-                DialogResult confirm = MessageBox.Show("Отправить телефону команду: adb " + command + " ?", "Подтверждение", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                string actionText = command == "reboot bootloader"
+                    ? "ПЕРЕХОД В FASTBOOT"
+                    : command == "reboot recovery"
+                        ? "ПЕРЕХОД В RECOVERY"
+                        : "ПЕРЕЗАГРУЗКА ANDROID";
+                DialogResult confirm = MessageBox.Show(
+                    "Подтвердите действие: " + actionText + "\\n\\n" +
+                    "Будет отправлена команда: adb " + command + "\\n" +
+                    "Телефон перезагрузится. Данные не стираются.\\n\\nПродолжить?",
+                    "Требуется подтверждение", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
                 if (confirm != DialogResult.Yes) return;
                 Log("Выполняю: adb " + command);
                 Log(RunProcess(adbPath, command, 15000));
