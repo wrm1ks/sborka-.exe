@@ -621,7 +621,7 @@ namespace RealmeRecoveryTool
                 {
                     string devices = RunProcess(adb, "devices -l", 12000);
                     Log("ADB devices -l: " + (String.IsNullOrEmpty(devices) ? "(нет вывода)" : devices));
-                    adbReady = Regex.IsMatch(devices, @"(?m)^\\S+\\s+device(\\s|$)");
+                    adbReady = Regex.IsMatch(devices, @"(?m)^\S+\s+device(\s|$)");
                     if (!adbReady && devices.Contains("unauthorized"))
                         Log("ADB обнаружил телефон, но доступ не подтверждён на экране Android.");
                 }
