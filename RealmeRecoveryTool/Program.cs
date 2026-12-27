@@ -535,7 +535,34 @@ namespace RealmeRecoveryTool
             request.AllowAutoRedirect = true;
             if (existing > 0) request.AddRange(existing);
 
-            using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
+            HttpWebResponse downloadResponse = null;
+            try
+            {
+                downloadResponse = (HttpWebResponse)request.GetResponse();
+            }
+            catch (WebException ex)
+            {
+                HttpWebResponse errorResponse = ex.Response as HttpWebResponse;
+                if (existing > 0 && errorResponse != null &&
+                    errorResponse.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
+                {
+                    errorResponse.Close();
+                    try { File.Delete(partialZip); } catch { }
+                    existing = 0;
+
+                    worker.ReportProgress(0, "Сервер отклонил продолжение загрузки (416). Начинаю загрузку заново...");
+                    request = (HttpWebRequest)WebRequest.Create(PlatformToolsUrl);
+                    request.UserAgent = "RealmeRecoveryTool";
+                    request.AllowAutoRedirect = true;
+                    downloadResponse = (HttpWebResponse)request.GetResponse();
+                }
+                else
+                {
+                    throw;
+                }
+            }
+
+            using (HttpWebResponse response = downloadResponse)
             {
                 bool append = existing > 0 && response.StatusCode == HttpStatusCode.PartialContent;
                 if (!append) existing = 0;
