@@ -11,9 +11,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
-      - name: Build EXE
+
+      - name: Build application
         shell: pwsh
         run: |
           $project = "RealmeRecoveryTool/RealmeRecoveryTool.csproj"
@@ -21,10 +23,32 @@ jobs:
           if (!(Test-Path "RealmeRecoveryTool/bin/Release/RealmeRecoveryTool.exe")) {
             throw "EXE was not produced"
           }
-      - name: Upload EXE
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --yes --no-progress
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "dist" | Out-Null
+          & "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe" "installer/RealmeRecoveryTool.iss"
+          if (!(Test-Path "dist/RealmeRecoveryTool_Setup.exe")) {
+            throw "Installer was not produced"
+          }
+
+      - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
-          name: RealmeRecoveryTool-Windows
+          name: RealmeRecoveryTool-Setup
+          path: dist/RealmeRecoveryTool_Setup.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload portable version
+        uses: actions/upload-artifact@v4
+        with:
+          name: RealmeRecoveryTool-Portable
           path: RealmeRecoveryTool/bin/Release/RealmeRecoveryTool.exe
           if-no-files-found: error
           retention-days: 30
