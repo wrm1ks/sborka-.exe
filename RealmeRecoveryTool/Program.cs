@@ -238,8 +238,7 @@ namespace RealmeRecoveryTool
             }
             else
             {
-                installStatus.Text = "Готово к автоматической загрузке официальных Platform-Tools.";
-                Shown += delegate { StartPlatformToolsInstall(); };
+                installStatus.Text = "Компоненты не установлены. Нажмите кнопку, чтобы запросить разрешение на загрузку.";
             }
             Log("Подключите телефон USB-кабелем, разблокируйте его и подтвердите запрос «Разрешить USB-отладку».");
         }
@@ -319,6 +318,20 @@ namespace RealmeRecoveryTool
         private void StartPlatformToolsInstall()
         {
             if (installWorker != null && installWorker.IsBusy) return;
+
+            DialogResult permission = MessageBox.Show(
+                "Разрешить загрузку и распаковку официальных Android Platform-Tools (ADB и Fastboot) с серверов Google?\\n\\n" +
+                "Файлы будут сохранены только в папке LocalAppData\\RealmeRecoveryTool.\\n" +
+                "Системные файлы Windows и данные телефона не изменяются.\\n\\nПродолжить?",
+                "Разрешение на установку компонентов",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+            if (permission != DialogResult.Yes)
+            {
+                installStatus.Text = "Установка отменена: разрешение не выдано.";
+                Log("Пользователь отказал в установке Platform-Tools. Никаких файлов не скачивали.");
+                return;
+            }
 
             if (File.Exists(Path.Combine(GetToolsDirectory(), "adb.exe")) &&
                 File.Exists(Path.Combine(GetToolsDirectory(), "fastboot.exe")))
