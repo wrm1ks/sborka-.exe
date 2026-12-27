@@ -30,8 +30,8 @@ namespace RealmeRecoveryTool
         public MainForm()
         {
             Text = "Realme Recovery Tool — проверка подключения";
-            MinimumSize = new Size(680, 500);
-            Size = new Size(760, 570);
+            MinimumSize = new Size(700, 560);
+            Size = new Size(780, 650);
             StartPosition = FormStartPosition.CenterScreen;
             BackColor = Color.FromArgb(245, 246, 250);
             Font = new Font("Segoe UI", 9F);
@@ -54,9 +54,11 @@ namespace RealmeRecoveryTool
             AddButton("Выйти из Recovery", 240, 157, 210, 42, delegate { ExitRecovery(); });
             AddButton("Выйти из Fastboot", 460, 157, 210, 42, delegate { ExitFastboot(); });
 
+            AddButton("Диагностика Recovery Loop", 20, 209, 260, 42, delegate { DiagnoseRecoveryLoop(); });
+
             Label note = new Label();
-            note.Text = "Выход из Recovery требует ADB в самой Recovery; выход из Fastboot выполняется командой fastboot reboot.";
-            note.SetBounds(22, 207, 690, 34);
+            note.Text = "Диагностика только читает состояние подключения и свойства системы — ничего не прошивает и не стирает.";
+            note.SetBounds(22, 258, 690, 30);
             Controls.Add(note);
 
             log.Multiline = true;
@@ -64,7 +66,7 @@ namespace RealmeRecoveryTool
             log.ScrollBars = ScrollBars.Vertical;
             log.Font = new Font("Consolas", 9F);
             log.BackColor = Color.White;
-            log.SetBounds(20, 250, 690, 255);
+            log.SetBounds(20, 295, 710, 300);
             log.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             Controls.Add(log);
 
@@ -186,6 +188,97 @@ namespace RealmeRecoveryTool
 
             status.Text = adbReady ? "Статус: телефон подключён и авторизован (ADB)" : "Статус: ADB-подключение не подтверждено";
             status.ForeColor = adbReady ? Color.DarkGreen : Color.DarkRed;
+        }
+
+        private void DiagnoseRecoveryLoop()
+        {
+            log.Clear();
+            Log("=== Диагностика повторного входа в Recovery ===");
+            Log("Режим диагностики: только чтение. Команды сброса, прошивки и разблокировки не выполняются.");
+
+            string adb = FindTool("adb.exe");
+            string fastboot = FindTool("fastboot.exe");
+            bool adbDevice = false;
+            bool fastbootDevice = false;
+
+            if (adb == null)
+            {
+                Log("ADB: adb.exe не найден. Положите официальный adb.exe рядом с программой или в platform-tools.");
+            }
+            else
+            {
+                try
+                {
+                    string devices = RunProcess(adb, "devices -l", 15000);
+                    Log("ADB devices -l:");
+                    Log(String.IsNullOrEmpty(devices) ? "(нет вывода)" : devices);
+                    adbDevice = Regex.IsMatch(devices, @"(?m)^\\S+\\s+device(\\s|$)");
+                    if (devices.Contains("unauthorized")) Log("ADB обнаружил телефон, но требуется разрешить USB-отладку на экране.");
+                    else if (devices.Contains("offline")) Log("ADB видит устройство в состоянии offline; проверьте кабель и переподключение.");
+                    else if (!adbDevice) Log("Авторизованное ADB-устройство не обнаружено.");
+                }
+                catch (Exception ex) { Log("Ошибка ADB: " + ex.Message); }
+
+                if (adbDevice)
+                {
+                    ReadAdbProperty(adb, "ro.bootmode");
+                    ReadAdbProperty(adb, "sys.boot_completed");
+                    ReadAdbProperty(adb, "ro.build.version.release");
+                }
+            }
+
+            if (fastboot == null)
+            {
+                Log("Fastboot: fastboot.exe не найден.");
+            }
+            else
+            {
+                try
+                {
+                    string devices = RunProcess(fastboot, "devices", 10000);
+                    Log("Fastboot devices: " + (String.IsNullOrEmpty(devices) ? "устройство не обнаружено" : devices));
+                    fastbootDevice = !String.IsNullOrEmpty(devices);
+                    if (fastbootDevice)
+                    {
+                        ReadFastbootVariable(fastboot, "product");
+                        ReadFastbootVariable(fastboot, "current-slot");
+                    }
+                }
+                catch (Exception ex) { Log("Ошибка Fastboot: " + ex.Message); }
+            }
+
+            Log("=== Предварительный вывод ===");
+            if (adbDevice)
+                Log("Телефон отвечает по ADB. Свойства выше помогут понять, загружена ли Recovery или Android.");
+            else if (fastbootDevice)
+                Log("Телефон обнаружен в Fastboot. Диагностика не меняла состояние загрузчика.");
+            else
+                Log("Телефон не обнаружен через ADB/Fastboot. Это не доказывает поломку памяти или прошивки: возможны драйвер, кабель или отсутствие USB-отладки.");
+
+            Log("Если после Reboot телефон снова попадает в Recovery: снимите чехол, проверьте, не зажаты ли кнопки громкости/питания, и запишите точный текст на экране.");
+            Log("Если сброс данных уже не помог, не запускайте повторные сбросы и не прошивайте случайные файлы. Нужна проверка точной модели/версии прошивки и, возможно, сервисная диагностика.");
+            status.Text = "Статус: диагностика завершена (без изменений телефона)";
+            status.ForeColor = Color.DarkBlue;
+        }
+
+        private void ReadAdbProperty(string adb, string property)
+        {
+            try
+            {
+                string value = RunProcess(adb, "shell getprop " + property, 8000);
+                Log("ADB getprop " + property + ": " + (String.IsNullOrEmpty(value) ? "(пусто или недоступно)" : value));
+            }
+            catch (Exception ex) { Log("Не удалось прочитать " + property + ": " + ex.Message); }
+        }
+
+        private void ReadFastbootVariable(string fastboot, string variable)
+        {
+            try
+            {
+                string value = RunProcess(fastboot, "getvar " + variable, 8000);
+                Log("Fastboot getvar " + variable + ": " + (String.IsNullOrEmpty(value) ? "(не поддерживается или нет ответа)" : value));
+            }
+            catch (Exception ex) { Log("Не удалось прочитать Fastboot " + variable + ": " + ex.Message); }
         }
 
         private void ExitRecovery()
