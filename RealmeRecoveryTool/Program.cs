@@ -44,7 +44,7 @@ namespace RealmeRecoveryTool
 
         public MainForm()
         {
-            Text = "Realme Recovery Tool";
+            Text = "RecoveryTool";
             MinimumSize = new Size(900, 600);
             Size = new Size(1120, 760);
             WindowState = FormWindowState.Maximized;
@@ -69,14 +69,14 @@ namespace RealmeRecoveryTool
             sidebar.Controls.Add(brandMark);
 
             Label brand = new Label();
-            brand.Text = "REALME";
+            brand.Text = "RECOVERYTOOL";
             brand.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
             brand.ForeColor = Color.White;
             brand.SetBounds(80, 25, 110, 22);
             sidebar.Controls.Add(brand);
 
             Label brandSub = new Label();
-            brandSub.Text = "RECOVERY TOOL";
+            brandSub.Text = "SYSTEM UTILITY";
             brandSub.Font = new Font("Segoe UI", 7.5F, FontStyle.Bold);
             brandSub.ForeColor = Color.FromArgb(160, 148, 190);
             brandSub.SetBounds(81, 48, 112, 18);
@@ -311,7 +311,7 @@ namespace RealmeRecoveryTool
             DialogResult choice = MessageBox.Show(
                 "Как выполнить удаление?\n\n" +
                 "ДА — удалить программу, а также ADB, Fastboot и загруженный архив Platform-Tools.\n\n" +
-                "НЕТ — удалить только Realme Recovery Tool. ADB/Fastboot останутся на компьютере.\n\n" +
+                "НЕТ — удалить только RecoveryTool. ADB/Fastboot останутся на компьютере.\n\n" +
                 "ОТМЕНА — ничего не удалять.",
                 "Уничтожить программу",
                 MessageBoxButtons.YesNoCancel,
