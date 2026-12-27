@@ -128,7 +128,7 @@ namespace RealmeRecoveryTool
             contentPanel.SetBounds(205, 0, 900, 820);
             contentPanel.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             contentPanel.Font = new Font("Segoe UI", 9F);
-            contentPanel.Padding = new Padding(12);
+            contentPanel.Padding = new Point(12, 12);
             contentPanel.Appearance = TabAppearance.Normal;
             contentPanel.ItemSize = new Size(150, 34);
             contentPanel.SizeMode = TabSizeMode.Fixed;
