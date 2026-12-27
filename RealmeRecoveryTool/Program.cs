@@ -269,7 +269,7 @@ namespace RealmeRecoveryTool
             item.BackColor = selected ? Color.FromArgb(83, 58, 145) : Color.Transparent;
             item.TextAlign = ContentAlignment.MiddleLeft;
             item.Padding = new Padding(12, 0, 0, 0);
-            item.SetBounds(12, 154 + y - 154, 181, 38);
+            item.SetBounds(12, 154 + y, 181, 38);
             parent.Controls.Add(item);
         }
 
