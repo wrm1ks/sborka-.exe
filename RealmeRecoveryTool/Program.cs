@@ -37,13 +37,15 @@ namespace RealmeRecoveryTool
         private const string PlatformToolsUrl = "https://dl.google.com/android/repository/platform-tools_r34.0.4-windows.zip";
 
         private readonly TabControl contentPanel = new TabControl();
+        private readonly Button[] navButtons = new Button[4];
         private TabPage overviewTab, connectionTab, diagnosticsTab, toolsTab;
 
         public MainForm()
         {
             Text = "Realme Recovery Tool";
-            MinimumSize = new Size(1000, 760);
-            Size = new Size(1120, 820);
+            MinimumSize = new Size(900, 600);
+            Size = new Size(1120, 760);
+            WindowState = FormWindowState.Maximized;
             StartPosition = FormStartPosition.CenterScreen;
             BackColor = Color.FromArgb(17, 15, 31);
             Font = new Font("Segoe UI", 9F);
@@ -98,6 +100,7 @@ namespace RealmeRecoveryTool
             destroyButton.TextAlign = ContentAlignment.MiddleLeft;
             destroyButton.Padding = new Padding(12, 0, 0, 0);
             destroyButton.SetBounds(12, 624, 181, 38);
+            destroyButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             destroyButton.FlatStyle = FlatStyle.Flat;
             destroyButton.FlatAppearance.BorderSize = 0;
             destroyButton.FlatAppearance.MouseOverBackColor = Color.FromArgb(145, 45, 65);
@@ -132,6 +135,9 @@ namespace RealmeRecoveryTool
             contentPanel.Appearance = TabAppearance.Normal;
             contentPanel.ItemSize = new Size(150, 34);
             contentPanel.SizeMode = TabSizeMode.Fixed;
+            contentPanel.DrawMode = TabDrawMode.OwnerDrawFixed;
+            contentPanel.DrawItem += DrawTab;
+            contentPanel.SelectedIndexChanged += delegate { UpdateNavSelection(); };
             Controls.Add(contentPanel);
 
             overviewTab = CreateTab("Обзор");
@@ -216,8 +222,9 @@ namespace RealmeRecoveryTool
             log.Multiline = true;
             log.ReadOnly = true;
             log.ScrollBars = ScrollBars.Vertical;
+            log.WordWrap = true;
             log.BorderStyle = BorderStyle.None;
-            log.Font = new Font("Consolas", 8.5F);
+            log.Font = new Font("Consolas", 9F);
             log.ForeColor = Color.FromArgb(211, 205, 230);
             log.BackColor = Color.FromArgb(29, 25, 47);
             log.SetBounds(14, 12, 800, 390);
@@ -404,23 +411,55 @@ namespace RealmeRecoveryTool
             Button item = new Button();
             item.Text = caption;
             item.Font = new Font("Segoe UI", 9F, selected ? FontStyle.Bold : FontStyle.Regular);
-            item.ForeColor = selected ? Color.White : Color.FromArgb(169, 160, 192);
-            item.BackColor = selected ? Color.FromArgb(83, 58, 145) : Color.FromArgb(25, 21, 43);
             item.TextAlign = ContentAlignment.MiddleLeft;
             item.Padding = new Padding(12, 0, 0, 0);
             item.SetBounds(12, 154 + y, 181, 38);
             item.FlatStyle = FlatStyle.Flat;
             item.FlatAppearance.BorderSize = 0;
-            item.FlatAppearance.MouseOverBackColor = Color.FromArgb(65, 50, 105);
             item.Cursor = Cursors.Hand;
+
+            int index = caption.IndexOf("Подключение", StringComparison.OrdinalIgnoreCase) >= 0 ? 1 :
+                        caption.IndexOf("Диагностика", StringComparison.OrdinalIgnoreCase) >= 0 ? 2 :
+                        caption.IndexOf("Инструменты", StringComparison.OrdinalIgnoreCase) >= 0 ? 3 : 0;
+            navButtons[index] = item;
             item.Click += delegate
             {
-                if (caption.IndexOf("Подключение", StringComparison.OrdinalIgnoreCase) >= 0) contentPanel.SelectedTab = connectionTab;
-                else if (caption.IndexOf("Диагностика", StringComparison.OrdinalIgnoreCase) >= 0) contentPanel.SelectedTab = diagnosticsTab;
-                else if (caption.IndexOf("Инструменты", StringComparison.OrdinalIgnoreCase) >= 0) contentPanel.SelectedTab = toolsTab;
-                else contentPanel.SelectedTab = overviewTab;
+                contentPanel.SelectedIndex = index;
+                UpdateNavSelection();
             };
             parent.Controls.Add(item);
+            UpdateNavSelection();
+        }
+
+        private void UpdateNavSelection()
+        {
+            for (int i = 0; i < navButtons.Length; i++)
+            {
+                Button item = navButtons[i];
+                if (item == null) continue;
+                bool selected = contentPanel.SelectedIndex == i;
+                item.BackColor = selected ? Color.FromArgb(83, 58, 145) : Color.FromArgb(25, 21, 43);
+                item.ForeColor = selected ? Color.White : Color.FromArgb(169, 160, 192);
+                item.Font = new Font("Segoe UI", 9F, selected ? FontStyle.Bold : FontStyle.Regular);
+                item.FlatAppearance.MouseOverBackColor = Color.FromArgb(58, 47, 91);
+            }
+        }
+
+        private void DrawTab(object sender, DrawItemEventArgs e)
+        {
+            bool selected = e.Index == contentPanel.SelectedIndex;
+            Color back = selected ? Color.FromArgb(83, 58, 145) : Color.FromArgb(29, 25, 47);
+            Color fore = selected ? Color.White : Color.FromArgb(180, 171, 205);
+            using (SolidBrush brush = new SolidBrush(back))
+                e.Graphics.FillRectangle(brush, e.Bounds);
+            TextRenderer.DrawText(e.Graphics, contentPanel.TabPages[e.Index].Text,
+                new Font("Segoe UI", 9F, selected ? FontStyle.Bold : FontStyle.Regular),
+                e.Bounds, fore, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            if (selected)
+            {
+                using (Pen pen = new Pen(Color.FromArgb(157, 125, 245), 2F))
+                    e.Graphics.DrawLine(pen, e.Bounds.Left + 8, e.Bounds.Bottom - 2, e.Bounds.Right - 8, e.Bounds.Bottom - 2);
+            }
         }
 
         private void StyleButton(Button button, bool primary)
