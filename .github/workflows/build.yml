@@ -1,4 +1,4 @@
-name: Build Realme Recovery Tool
+name: Build RecoveryTool
 
 on:
   push:
@@ -20,7 +20,7 @@ jobs:
         run: |
           $project = "RealmeRecoveryTool/RealmeRecoveryTool.csproj"
           msbuild $project /restore /m /p:Configuration=Release /p:Platform=x86 /verbosity:minimal
-          if (!(Test-Path "RealmeRecoveryTool/bin/Release/RealmeRecoveryTool.exe")) {
+          if (!(Test-Path "RealmeRecoveryTool/bin/Release/RecoveryTool.exe")) {
             throw "EXE was not produced"
           }
 
@@ -33,14 +33,14 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path "dist" | Out-Null
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "installer/RealmeRecoveryTool.iss"
-          if (!(Test-Path "dist/RealmeRecoveryTool_Setup.exe")) {
+          if (!(Test-Path "dist/RecoveryTool_Setup.exe")) {
             throw "Installer was not produced"
           }
 
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
-          name: RealmeRecoveryTool-Setup
+          name: RecoveryTool-Setup
           path: dist/RealmeRecoveryTool_Setup.exe
           if-no-files-found: error
           retention-days: 30
