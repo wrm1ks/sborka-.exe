@@ -472,13 +472,12 @@ namespace RealmeRecoveryTool
 
             worker.ReportProgress(99, "Распаковка ADB и Fastboot...");
             string toolsDir = GetToolsDirectory();
-            string toolsParent = Path.GetDirectoryName(toolsDir);
-            Directory.CreateDirectory(toolsParent);
+            Directory.CreateDirectory(toolsDir);
 
             using (FileStream stream = File.OpenRead(partialZip))
             using (ZipArchive archive = new ZipArchive(stream, ZipArchiveMode.Read))
             {
-                string root = Path.GetFullPath(toolsParent) + Path.DirectorySeparatorChar;
+                string root = Path.GetFullPath(toolsDir) + Path.DirectorySeparatorChar;
                 foreach (ZipArchiveEntry entry in archive.Entries)
                 {
                     if (worker.CancellationPending)
@@ -495,7 +494,7 @@ namespace RealmeRecoveryTool
                     string relative = normalized.Substring(prefix.Length);
                     if (String.IsNullOrEmpty(relative)) continue;
 
-                    string destination = Path.GetFullPath(Path.Combine(toolsParent, "platform-tools", relative));
+                    string destination = Path.GetFullPath(Path.Combine(toolsDir, relative));
                     if (!destination.StartsWith(root, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException("В архиве обнаружен недопустимый путь.");
 
