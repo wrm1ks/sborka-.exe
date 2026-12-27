@@ -89,6 +89,21 @@ namespace RealmeRecoveryTool
             AddNavItem(sidebar, "⚙   Диагностика", 112, false);
             AddNavItem(sidebar, "↓   Инструменты", 158, false);
 
+            Button destroyButton = new Button();
+            destroyButton.Text = "✖   Уничтожить программу";
+            destroyButton.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+            destroyButton.ForeColor = Color.FromArgb(255, 220, 220);
+            destroyButton.BackColor = Color.FromArgb(105, 38, 55);
+            destroyButton.TextAlign = ContentAlignment.MiddleLeft;
+            destroyButton.Padding = new Padding(12, 0, 0, 0);
+            destroyButton.SetBounds(12, 624, 181, 38);
+            destroyButton.FlatStyle = FlatStyle.Flat;
+            destroyButton.FlatAppearance.BorderSize = 0;
+            destroyButton.FlatAppearance.MouseOverBackColor = Color.FromArgb(145, 45, 65);
+            destroyButton.Cursor = Cursors.Hand;
+            destroyButton.Click += delegate { DestroyProgram(); };
+            sidebar.Controls.Add(destroyButton);
+
             Panel sidebarBottom = new Panel();
             sidebarBottom.BackColor = Color.FromArgb(36, 30, 59);
             sidebarBottom.SetBounds(14, 700, 177, 72);
@@ -241,6 +256,100 @@ namespace RealmeRecoveryTool
                 installStatus.Text = "Компоненты не установлены. Нажмите кнопку, чтобы запросить разрешение на загрузку.";
             }
             Log("Подключите телефон USB-кабелем, разблокируйте его и подтвердите запрос «Разрешить USB-отладку».");
+        }
+
+        private void DestroyProgram()
+        {
+            string toolsDirectory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "RealmeRecoveryTool");
+
+            DialogResult choice = MessageBox.Show(
+                "Как выполнить удаление?\n\n" +
+                "ДА — удалить программу, а также ADB, Fastboot и загруженный архив Platform-Tools.\n\n" +
+                "НЕТ — удалить только Realme Recovery Tool. ADB/Fastboot останутся на компьютере.\n\n" +
+                "ОТМЕНА — ничего не удалять.",
+                "Уничтожить программу",
+                MessageBoxButtons.YesNoCancel,
+                MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button3);
+
+            if (choice == DialogResult.Cancel) return;
+            bool removeTools = choice == DialogResult.Yes;
+
+            string appDirectory = AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
+            string exePath = Application.ExecutablePath;
+            string uninstaller = Path.Combine(appDirectory, "unins000.exe");
+            bool installedVersion = File.Exists(uninstaller);
+
+            string scriptPath = Path.Combine(Path.GetTempPath(),
+                "RealmeRecoveryTool_remove_" + Guid.NewGuid().ToString("N") + ".cmd");
+
+            StringBuilder script = new StringBuilder();
+            script.AppendLine("@echo off");
+            script.AppendLine("ping 127.0.0.1 -n 3 >nul");
+
+            if (installedVersion)
+            {
+                script.AppendLine("if exist " + QuoteBatch(uninstaller) +
+                    " start /wait \"\" " + QuoteBatch(uninstaller) +
+                    " /VERYSILENT /SUPPRESSMSGBOXES /NORESTART");
+                script.AppendLine("ping 127.0.0.1 -n 3 >nul");
+                script.AppendLine("if exist " + QuoteBatch(appDirectory) +
+                    " rmdir /s /q " + QuoteBatch(appDirectory));
+            }
+            else
+            {
+                script.AppendLine("del /f /q " + QuoteBatch(exePath));
+            }
+
+            if (removeTools)
+            {
+                script.AppendLine("if exist " + QuoteBatch(toolsDirectory) +
+                    " rmdir /s /q " + QuoteBatch(toolsDirectory));
+            }
+
+            script.AppendLine("del /f /q \"%~f0\"");
+            try
+            {
+                File.WriteAllText(scriptPath, script.ToString(), Encoding.Default);
+                ProcessStartInfo start = new ProcessStartInfo();
+                start.FileName = "cmd.exe";
+                start.Arguments = "/c \"" + scriptPath + "\"";
+                start.CreateNoWindow = true;
+                start.UseShellExecute = true;
+                if (installedVersion) start.Verb = "runas";
+                Process.Start(start);
+
+                MessageBox.Show(
+                    removeTools
+                        ? "Удаление запущено. Программа закроется; будут удалены также ADB, Fastboot и архив Platform-Tools."
+                        : "Удаление программы запущено. ADB и Fastboot останутся в папке LocalAppData.",
+                    "Удаление запущено",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+                Application.Exit();
+            }
+            catch (Win32Exception ex)
+            {
+                try { if (File.Exists(scriptPath)) File.Delete(scriptPath); } catch { }
+                MessageBox.Show(
+                    "Не удалось запустить удаление. Возможно, запрос прав администратора был отклонён.\n\n" + ex.Message,
+                    "Ошибка удаления",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
+            catch (Exception ex)
+            {
+                try { if (File.Exists(scriptPath)) File.Delete(scriptPath); } catch { }
+                MessageBox.Show("Не удалось запустить удаление:\n" + ex.Message,
+                    "Ошибка удаления", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        private string QuoteBatch(string value)
+        {
+            return "\"" + value.Replace("\"", "\"\"") + "\"";
         }
 
         private Panel CreateCard()
