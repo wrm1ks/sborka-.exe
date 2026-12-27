@@ -1,5 +1,5 @@
 #define MyAppName "Realme Recovery Tool"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "wrm1ks"
 #define MyAppExeName "RealmeRecoveryTool.exe"
 
