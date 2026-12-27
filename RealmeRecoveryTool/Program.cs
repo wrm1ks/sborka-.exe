@@ -36,7 +36,8 @@ namespace RealmeRecoveryTool
         private BackgroundWorker installWorker;
         private const string PlatformToolsUrl = "https://dl.google.com/android/repository/platform-tools_r34.0.4-windows.zip";
 
-        private readonly Panel contentPanel = new Panel();
+        private readonly TabControl contentPanel = new TabControl();
+        private TabPage overviewTab, connectionTab, diagnosticsTab, toolsTab;
 
         public MainForm()
         {
@@ -124,30 +125,38 @@ namespace RealmeRecoveryTool
             safe.SetBounds(12, 34, 155, 20);
             sidebarBottom.Controls.Add(safe);
 
-            contentPanel.BackColor = Color.FromArgb(17, 15, 31);
             contentPanel.SetBounds(205, 0, 900, 820);
             contentPanel.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-            contentPanel.AutoScroll = true;
+            contentPanel.Font = new Font("Segoe UI", 9F);
+            contentPanel.Padding = new Padding(12);
+            contentPanel.Appearance = TabAppearance.Normal;
+            contentPanel.ItemSize = new Size(150, 34);
+            contentPanel.SizeMode = TabSizeMode.Fixed;
             Controls.Add(contentPanel);
+
+            overviewTab = CreateTab("Обзор");
+            connectionTab = CreateTab("Подключение");
+            diagnosticsTab = CreateTab("Диагностика");
+            toolsTab = CreateTab("Инструменты");
 
             Label pageTitle = new Label();
             pageTitle.Text = "Панель управления";
             pageTitle.Font = new Font("Segoe UI", 21F, FontStyle.Bold);
             pageTitle.ForeColor = Color.White;
-            pageTitle.SetBounds(28, 22, 550, 40);
-            contentPanel.Controls.Add(pageTitle);
+            pageTitle.SetBounds(22, 18, 550, 40);
+            overviewTab.Controls.Add(pageTitle);
 
             Label pageSub = new Label();
-            pageSub.Text = "Подключение, диагностика и обслуживание устройства";
+            pageSub.Text = "Основные действия и состояние телефона";
             pageSub.Font = new Font("Segoe UI", 9F);
             pageSub.ForeColor = Color.FromArgb(155, 148, 179);
-            pageSub.SetBounds(31, 63, 650, 22);
-            contentPanel.Controls.Add(pageSub);
+            pageSub.SetBounds(25, 59, 650, 22);
+            overviewTab.Controls.Add(pageSub);
 
             Panel statusCard = CreateCard();
-            statusCard.SetBounds(28, 100, 830, 82);
+            statusCard.SetBounds(22, 100, 830, 82);
             statusCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            contentPanel.Controls.Add(statusCard);
+            overviewTab.Controls.Add(statusCard);
 
             Label statusCaption = new Label();
             statusCaption.Text = "СОСТОЯНИЕ УСТРОЙСТВА";
@@ -163,74 +172,46 @@ namespace RealmeRecoveryTool
             statusCard.Controls.Add(status);
 
             Label actionsTitle = CreateSectionTitle("БЫСТРЫЕ ДЕЙСТВИЯ");
-            actionsTitle.SetBounds(30, 198, 400, 22);
-            contentPanel.Controls.Add(actionsTitle);
+            actionsTitle.SetBounds(24, 205, 400, 22);
+            overviewTab.Controls.Add(actionsTitle);
 
-            AddButton("Проверить подключение", 28, 228, 260, 48, delegate { CheckConnection(); });
-            AddButton("Перезагрузить Android", 300, 228, 260, 48, delegate { RunAdb("reboot"); });
-            AddButton("Открыть Recovery", 572, 228, 286, 48, delegate { RunAdb("reboot recovery"); });
+            AddButton(overviewTab, "Перезагрузить Android", 22, 240, 260, 48, delegate { RunAdb("reboot"); });
+            AddButton(overviewTab, "Открыть Recovery", 294, 240, 260, 48, delegate { RunAdb("reboot recovery"); });
+            AddButton(overviewTab, "Открыть Fastboot", 566, 240, 286, 48, delegate { RunAdb("reboot bootloader"); });
+            AddButton(overviewTab, "Выйти из Recovery", 22, 300, 400, 48, delegate { ExitRecovery(); });
+            AddButton(overviewTab, "Выйти из Fastboot", 438, 300, 414, 48, delegate { ExitFastboot(); });
 
-            AddButton("Открыть Fastboot", 28, 286, 260, 48, delegate { RunAdb("reboot bootloader"); });
-            AddButton("Выйти из Recovery", 300, 286, 260, 48, delegate { ExitRecovery(); });
-            AddButton("Выйти из Fastboot", 572, 286, 286, 48, delegate { ExitFastboot(); });
+            Label connectionTitle = CreateSectionTitle("USB / ADB / FASTBOOT");
+            connectionTitle.SetBounds(24, 24, 500, 24);
+            connectionTab.Controls.Add(connectionTitle);
+            Label connectionInfo = new Label();
+            connectionInfo.Text = "Подключите телефон кабелем, включите USB-отладку и подтвердите RSA-запрос на экране телефона.";
+            connectionInfo.ForeColor = Color.FromArgb(190, 182, 214);
+            connectionInfo.SetBounds(24, 58, 800, 42);
+            connectionTab.Controls.Add(connectionInfo);
+            AddButton(connectionTab, "Проверить подключение", 22, 118, 300, 48, delegate { CheckConnection(); });
+            Panel connectionCard = CreateCard();
+            connectionCard.SetBounds(22, 190, 830, 112);
+            connectionCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            connectionTab.Controls.Add(connectionCard);
+            Label connectionNote = new Label();
+            connectionNote.Text = "Если устройство не определяется: проверьте кабель, USB-драйвер Realme и режим USB на телефоне. Статус проверки отображается в разделе «Обзор», подробности — в журнале «Диагностика».";
+            connectionNote.ForeColor = Color.FromArgb(190, 182, 214);
+            connectionNote.SetBounds(16, 16, 790, 78);
+            connectionCard.Controls.Add(connectionNote);
 
-            Label diagTitle = CreateSectionTitle("ДИАГНОСТИКА");
-            diagTitle.SetBounds(30, 354, 400, 22);
-            contentPanel.Controls.Add(diagTitle);
-
-            AddButton("Диагностика Recovery Loop", 28, 384, 400, 46, delegate { DiagnoseRecoveryLoop(); });
-            AddButton("Проверка залипания кнопок", 442, 384, 416, 46, delegate { DiagnoseStuckButtons(); });
-
-            Label toolsTitle = CreateSectionTitle("ADB / FASTBOOT — ИНСТРУМЕНТЫ");
-            toolsTitle.SetBounds(30, 450, 450, 22);
-            contentPanel.Controls.Add(toolsTitle);
-
-            Panel toolsCard = CreateCard();
-            toolsCard.SetBounds(28, 480, 830, 112);
-            toolsCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            contentPanel.Controls.Add(toolsCard);
-
-            installStatus.Text = "Подготовка Platform-Tools...";
-            installStatus.ForeColor = Color.FromArgb(220, 214, 239);
-            installStatus.SetBounds(16, 10, 790, 20);
-            toolsCard.Controls.Add(installStatus);
-
-            installProgress.SetBounds(16, 36, 795, 12);
-            installProgress.Minimum = 0;
-            installProgress.Maximum = 100;
-            installProgress.Value = 0;
-            installProgress.BackColor = Color.FromArgb(48, 41, 69);
-            toolsCard.Controls.Add(installProgress);
-
-            installButton = new Button();
-            installButton.Text = "Установить / продолжить";
-            installButton.SetBounds(16, 62, 195, 34);
-            StyleButton(installButton, true);
-            installButton.Click += delegate { StartPlatformToolsInstall(); };
-            toolsCard.Controls.Add(installButton);
-
-            stopButton = new Button();
-            stopButton.Text = "Остановить загрузку";
-            stopButton.SetBounds(222, 62, 180, 34);
-            StyleButton(stopButton, false);
-            stopButton.Enabled = false;
-            stopButton.Click += delegate { StopPlatformToolsInstall(); };
-            toolsCard.Controls.Add(stopButton);
-
-            Label note = new Label();
-            note.Text = "Диагностика работает в режиме чтения: программа не прошивает устройство и не стирает данные.";
-            note.ForeColor = Color.FromArgb(150, 143, 174);
-            note.SetBounds(414, 67, 395, 28);
-            toolsCard.Controls.Add(note);
-
+            Label diagTitle = CreateSectionTitle("ПРОВЕРКИ УСТРОЙСТВА");
+            diagTitle.SetBounds(24, 24, 500, 24);
+            diagnosticsTab.Controls.Add(diagTitle);
+            AddButton(diagnosticsTab, "Диагностика Recovery Loop", 22, 64, 400, 46, delegate { DiagnoseRecoveryLoop(); });
+            AddButton(diagnosticsTab, "Проверка залипания кнопок", 438, 64, 414, 46, delegate { DiagnoseStuckButtons(); });
             Label logTitle = CreateSectionTitle("ЖУРНАЛ СОБЫТИЙ");
-            logTitle.SetBounds(30, 608, 400, 22);
-            contentPanel.Controls.Add(logTitle);
-
+            logTitle.SetBounds(24, 132, 400, 22);
+            diagnosticsTab.Controls.Add(logTitle);
             Panel logCard = CreateCard();
-            logCard.SetBounds(28, 638, 830, 145);
-            logCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            contentPanel.Controls.Add(logCard);
+            logCard.SetBounds(22, 162, 830, 420);
+            logCard.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            diagnosticsTab.Controls.Add(logCard);
 
             log.Multiline = true;
             log.ReadOnly = true;
@@ -239,9 +220,50 @@ namespace RealmeRecoveryTool
             log.Font = new Font("Consolas", 8.5F);
             log.ForeColor = Color.FromArgb(211, 205, 230);
             log.BackColor = Color.FromArgb(29, 25, 47);
-            log.SetBounds(14, 12, 800, 120);
+            log.SetBounds(14, 12, 800, 390);
             log.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             logCard.Controls.Add(log);
+
+            Label toolsTitle = CreateSectionTitle("ADB / FASTBOOT — КОМПОНЕНТЫ");
+            toolsTitle.SetBounds(24, 24, 500, 24);
+            toolsTab.Controls.Add(toolsTitle);
+            Panel toolsCard = CreateCard();
+            toolsCard.SetBounds(22, 64, 830, 150);
+            toolsCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            toolsTab.Controls.Add(toolsCard);
+
+            installStatus.Text = "Подготовка Platform-Tools...";
+            installStatus.ForeColor = Color.FromArgb(220, 214, 239);
+            installStatus.SetBounds(16, 12, 790, 20);
+            toolsCard.Controls.Add(installStatus);
+
+            installProgress.SetBounds(16, 44, 795, 14);
+            installProgress.Minimum = 0;
+            installProgress.Maximum = 100;
+            installProgress.Value = 0;
+            installProgress.BackColor = Color.FromArgb(48, 41, 69);
+            toolsCard.Controls.Add(installProgress);
+
+            installButton = new Button();
+            installButton.Text = "Установить / продолжить";
+            installButton.SetBounds(16, 78, 195, 38);
+            StyleButton(installButton, true);
+            installButton.Click += delegate { StartPlatformToolsInstall(); };
+            toolsCard.Controls.Add(installButton);
+
+            stopButton = new Button();
+            stopButton.Text = "Остановить загрузку";
+            stopButton.SetBounds(222, 78, 180, 38);
+            StyleButton(stopButton, false);
+            stopButton.Enabled = false;
+            stopButton.Click += delegate { StopPlatformToolsInstall(); };
+            toolsCard.Controls.Add(stopButton);
+
+            Label note = new Label();
+            note.Text = "Загрузка ADB и Fastboot с официального сервера Google. Диагностика не прошивает телефон и не стирает данные.";
+            note.ForeColor = Color.FromArgb(150, 143, 174);
+            note.SetBounds(414, 78, 395, 45);
+            toolsCard.Controls.Add(note);
 
             Log("Проверяю Android Platform-Tools...");
             if (FindTool("adb.exe") != null && FindTool("fastboot.exe") != null)
@@ -368,6 +390,15 @@ namespace RealmeRecoveryTool
             return label;
         }
 
+        private TabPage CreateTab(string title)
+        {
+            TabPage page = new TabPage(title);
+            page.BackColor = Color.FromArgb(17, 15, 31);
+            page.ForeColor = Color.FromArgb(238, 235, 250);
+            contentPanel.TabPages.Add(page);
+            return page;
+        }
+
         private void AddNavItem(Panel parent, string caption, int y, bool selected)
         {
             Button item = new Button();
@@ -384,11 +415,10 @@ namespace RealmeRecoveryTool
             item.Cursor = Cursors.Hand;
             item.Click += delegate
             {
-                int targetY = 0;
-                if (caption.IndexOf("Подключение", StringComparison.OrdinalIgnoreCase) >= 0) targetY = 100;
-                else if (caption.IndexOf("Диагностика", StringComparison.OrdinalIgnoreCase) >= 0) targetY = 354;
-                else if (caption.IndexOf("Инструменты", StringComparison.OrdinalIgnoreCase) >= 0) targetY = 450;
-                contentPanel.AutoScrollPosition = new Point(0, targetY);
+                if (caption.IndexOf("Подключение", StringComparison.OrdinalIgnoreCase) >= 0) contentPanel.SelectedTab = connectionTab;
+                else if (caption.IndexOf("Диагностика", StringComparison.OrdinalIgnoreCase) >= 0) contentPanel.SelectedTab = diagnosticsTab;
+                else if (caption.IndexOf("Инструменты", StringComparison.OrdinalIgnoreCase) >= 0) contentPanel.SelectedTab = toolsTab;
+                else contentPanel.SelectedTab = overviewTab;
             };
             parent.Controls.Add(item);
         }
@@ -404,13 +434,13 @@ namespace RealmeRecoveryTool
             button.Cursor = Cursors.Hand;
         }
 
-        private void AddButton(string caption, int x, int y, int w, int h, Action action)
+        private void AddButton(Control parent, string caption, int x, int y, int w, int h, Action action)
         {
             Button b = new Button();
             b.Text = caption;
             b.SetBounds(x, y, w, h);
             StyleButton(b, caption == "Проверить подключение" || caption == "Открыть Recovery");
-            contentPanel.Controls.Add(b);
+            parent.Controls.Add(b);
             b.Click += delegate { action(); };
         }
 
