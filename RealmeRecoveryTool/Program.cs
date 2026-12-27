@@ -261,14 +261,26 @@ namespace RealmeRecoveryTool
 
         private void AddNavItem(Panel parent, string caption, int y, bool selected)
         {
-            Label item = new Label();
+            Button item = new Button();
             item.Text = caption;
             item.Font = new Font("Segoe UI", 9F, selected ? FontStyle.Bold : FontStyle.Regular);
             item.ForeColor = selected ? Color.White : Color.FromArgb(169, 160, 192);
-            item.BackColor = selected ? Color.FromArgb(83, 58, 145) : Color.Transparent;
+            item.BackColor = selected ? Color.FromArgb(83, 58, 145) : Color.FromArgb(25, 21, 43);
             item.TextAlign = ContentAlignment.MiddleLeft;
             item.Padding = new Padding(12, 0, 0, 0);
             item.SetBounds(12, 154 + y, 181, 38);
+            item.FlatStyle = FlatStyle.Flat;
+            item.FlatAppearance.BorderSize = 0;
+            item.FlatAppearance.MouseOverBackColor = Color.FromArgb(65, 50, 105);
+            item.Cursor = Cursors.Hand;
+            item.Click += delegate
+            {
+                int targetY = 0;
+                if (caption.IndexOf("Подключение", StringComparison.OrdinalIgnoreCase) >= 0) targetY = 100;
+                else if (caption.IndexOf("Диагностика", StringComparison.OrdinalIgnoreCase) >= 0) targetY = 354;
+                else if (caption.IndexOf("Инструменты", StringComparison.OrdinalIgnoreCase) >= 0) targetY = 450;
+                contentPanel.AutoScrollPosition = new Point(0, targetY);
+            };
             parent.Controls.Add(item);
         }
 
