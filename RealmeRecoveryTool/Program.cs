@@ -212,7 +212,7 @@ namespace RealmeRecoveryTool
                     string devices = RunProcess(adb, "devices -l", 15000);
                     Log("ADB devices -l:");
                     Log(String.IsNullOrEmpty(devices) ? "(нет вывода)" : devices);
-                    adbDevice = Regex.IsMatch(devices, @"(?m)^\\S+\\s+device(\\s|$)");
+                    adbDevice = Regex.IsMatch(devices, @"(?m)^\S+\s+device(\s|$)");
                     if (devices.Contains("unauthorized")) Log("ADB обнаружил телефон, но требуется разрешить USB-отладку на экране.");
                     else if (devices.Contains("offline")) Log("ADB видит устройство в состоянии offline; проверьте кабель и переподключение.");
                     else if (!adbDevice) Log("Авторизованное ADB-устройство не обнаружено.");
