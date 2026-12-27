@@ -58,16 +58,14 @@ function InitializeSetup(): Boolean;
 var
   InstallerPath: String;
   ResultCode: Integer;
-  Downloaded: Boolean;
 begin
   Result := True;
-
   if IsNetFramework45OrLaterInstalled() then
     exit;
 
   if MsgBox(
     'Для работы RecoveryTool требуется Microsoft .NET Framework 4.5 или новее.' + #13#10 + #13#10 +
-    'Скачать официальный автономный установщик Microsoft .NET Framework 4.8 и запустить его автоматически?',
+    'Скачать официальный автономный установщик Microsoft .NET Framework 4.8 и установить его автоматически?',
     mbConfirmation, MB_YESNO) <> IDYES then
   begin
     Result := False;
@@ -75,41 +73,32 @@ begin
   end;
 
   try
-    InstallerPath := ExpandConstant('{tmp}\NDP48-x86-x64-AllOS-ENU.exe');
-    WizardForm := nil;
-    Downloaded := DownloadTemporaryFile(
+    InstallerPath := DownloadTemporaryFile(
       'https://go.microsoft.com/fwlink/?linkid=2088631',
       'NDP48-x86-x64-AllOS-ENU.exe', '', nil, '', '');
-    if not Downloaded then
-    begin
-      MsgBox('Не удалось скачать .NET Framework с серверов Microsoft. Проверьте подключение к интернету и попробуйте снова.', mbError, MB_OK);
-      Result := False;
-      exit;
-    end;
-    InstallerPath := ExpandConstant('{tmp}\NDP48-x86-x64-AllOS-ENU.exe');
 
     if not Exec(InstallerPath, '/q /norestart', '', SW_SHOW, ewWaitUntilTerminated, ResultCode) then
     begin
-      MsgBox('Не удалось запустить установщик .NET Framework.', mbError, MB_OK);
+      MsgBox('Не удалось запустить официальный установщик .NET Framework.', mbError, MB_OK);
       Result := False;
       exit;
     end;
 
     if (ResultCode <> 0) and (ResultCode <> 3010) then
     begin
-      MsgBox('Установка .NET Framework завершилась с кодом ' + IntToStr(ResultCode) + '. Возможно, Windows 7 требует Service Pack 1 и обновления.', mbError, MB_OK);
+      MsgBox('Установка .NET Framework завершилась с кодом ' + IntToStr(ResultCode) + '. Для Windows 7 может потребоваться Service Pack 1 и системные обновления.', mbError, MB_OK);
       Result := False;
       exit;
     end;
 
     if not IsNetFramework45OrLaterInstalled() then
     begin
-      MsgBox('Установщик .NET Framework завершился, но система пока не подтверждает его наличие. Перезагрузите компьютер и запустите RecoveryTool_Setup.exe повторно.', mbInformation, MB_OK);
+      MsgBox('Установка .NET Framework завершена или требует перезагрузки. Перезагрузите компьютер и запустите RecoveryTool_Setup.exe повторно.', mbInformation, MB_OK);
       Result := False;
       exit;
     end;
   except
-    MsgBox('Не удалось загрузить или установить .NET Framework. Установщик RecoveryTool будет закрыт.', mbError, MB_OK);
+    MsgBox('Не удалось скачать или установить .NET Framework с серверов Microsoft. Проверьте подключение к интернету и попробуйте снова.', mbError, MB_OK);
     Result := False;
   end;
 end;
