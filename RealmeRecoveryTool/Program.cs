@@ -26,6 +26,8 @@ namespace RealmeRecoveryTool
     public sealed class MainForm : Form
     {
         private readonly TextBox log = new TextBox();
+        private readonly TextBox connectionOutput = new TextBox();
+        private bool connectionCheckActive;
         private readonly Label status = new Label();
         private string adbPath;
         private string fastbootPath;
@@ -197,14 +199,27 @@ namespace RealmeRecoveryTool
             connectionTab.Controls.Add(connectionInfo);
             AddButton(connectionTab, "Проверить подключение", 22, 118, 300, 48, delegate { CheckConnection(); });
             Panel connectionCard = CreateCard();
-            connectionCard.SetBounds(22, 190, 830, 112);
+            connectionCard.SetBounds(22, 190, 830, 420);
+            connectionCard.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right);
             connectionCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             connectionTab.Controls.Add(connectionCard);
             Label connectionNote = new Label();
             connectionNote.Text = "Если устройство не определяется: проверьте кабель, USB-драйвер Realme и режим USB на телефоне. Статус проверки отображается в разделе «Обзор», подробности — в журнале «Диагностика».";
             connectionNote.ForeColor = Color.FromArgb(190, 182, 214);
-            connectionNote.SetBounds(16, 16, 790, 78);
+            connectionNote.SetBounds(16, 12, 790, 42);
             connectionCard.Controls.Add(connectionNote);
+            connectionOutput.Multiline = true;
+            connectionOutput.ReadOnly = true;
+            connectionOutput.WordWrap = true;
+            connectionOutput.ScrollBars = ScrollBars.Vertical;
+            connectionOutput.BorderStyle = BorderStyle.None;
+            connectionOutput.Font = new Font("Consolas", 9F);
+            connectionOutput.ForeColor = Color.FromArgb(211, 205, 230);
+            connectionOutput.BackColor = Color.FromArgb(29, 25, 47);
+            connectionOutput.SetBounds(14, 62, 800, 340);
+            connectionOutput.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            connectionCard.Controls.Add(connectionOutput);
+            connectionOutput.Text = "Нажмите «Проверить подключение». Результаты появятся здесь.";
 
             Label diagTitle = CreateSectionTitle("ПРОВЕРКИ УСТРОЙСТВА");
             diagTitle.SetBounds(24, 24, 500, 24);
@@ -485,7 +500,9 @@ namespace RealmeRecoveryTool
 
         private void Log(string value)
         {
-            log.AppendText("[" + DateTime.Now.ToString("HH:mm:ss") + "] " + value + Environment.NewLine);
+            string line = "[" + DateTime.Now.ToString("HH:mm:ss") + "] " + value + Environment.NewLine;
+            log.AppendText(line);
+            if (connectionCheckActive) connectionOutput.AppendText(line);
         }
 
         private string GetToolsDirectory()
@@ -773,6 +790,9 @@ namespace RealmeRecoveryTool
 
         private void CheckConnection()
         {
+            connectionCheckActive = true;
+            connectionOutput.Clear();
+            connectionOutput.AppendText("Начинаю проверку подключения..." + Environment.NewLine);
             log.Clear();
             adbPath = FindTool("adb.exe");
             fastbootPath = FindTool("fastboot.exe");
@@ -831,6 +851,8 @@ namespace RealmeRecoveryTool
 
             status.Text = adbReady ? "Статус: телефон подключён и авторизован (ADB)" : "Статус: ADB-подключение не подтверждено";
             status.ForeColor = adbReady ? Color.DarkGreen : Color.DarkRed;
+            connectionOutput.AppendText(Environment.NewLine + (adbReady ? "ИТОГ: телефон доступен через ADB." : "ИТОГ: авторизованное ADB-подключение не найдено.") + Environment.NewLine);
+            connectionCheckActive = false;
         }
 
         private void DiagnoseStuckButtons()
