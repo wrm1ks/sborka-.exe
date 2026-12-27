@@ -3,6 +3,8 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Management;
+using System.Net;
+using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
@@ -70,8 +72,9 @@ namespace RealmeRecoveryTool
             log.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             Controls.Add(log);
 
+            Log("Проверяю Android Platform-Tools...");
+            EnsurePlatformTools();
             Log("Подключите телефон USB-кабелем, разблокируйте его и подтвердите запрос «Разрешить USB-отладку».");
-            Log("Положите adb.exe и fastboot.exe рядом с программой или в папку platform-tools.");
         }
 
         private void AddButton(string caption, int x, int y, int w, int h, Action action)
@@ -86,6 +89,76 @@ namespace RealmeRecoveryTool
         private void Log(string value)
         {
             log.AppendText("[" + DateTime.Now.ToString("HH:mm:ss") + "] " + value + Environment.NewLine);
+        }
+
+        private void EnsurePlatformTools()
+        {
+            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            string toolsDir = Path.Combine(baseDir, "platform-tools");
+            string adb = Path.Combine(toolsDir, "adb.exe");
+            string fastboot = Path.Combine(toolsDir, "fastboot.exe");
+
+            if (File.Exists(adb) && File.Exists(fastboot))
+            {
+                Log("ADB и Fastboot уже установлены.");
+                return;
+            }
+
+            string zipPath = Path.Combine(Path.GetTempPath(), "realme-platform-tools.zip");
+            const string downloadUrl = "https://dl.google.com/android/repository/platform-tools-latest-windows.zip";
+
+            try
+            {
+                Log("Скачиваю официальные Android Platform-Tools с серверов Google...");
+                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
+                using (WebClient client = new WebClient())
+                {
+                    client.Headers.Add("User-Agent", "RealmeRecoveryTool");
+                    client.DownloadFile(downloadUrl, zipPath);
+                }
+
+                Log("Распаковываю ADB и Fastboot...");
+                Directory.CreateDirectory(baseDir);
+                using (FileStream stream = File.OpenRead(zipPath))
+                using (ZipArchive archive = new ZipArchive(stream, ZipArchiveMode.Read))
+                {
+                    string root = Path.GetFullPath(baseDir);
+                    foreach (ZipArchiveEntry entry in archive.Entries)
+                    {
+                        string relative = entry.FullName.Replace('/', Path.DirectorySeparatorChar);
+                        if (!relative.StartsWith("platform-tools" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        string destination = Path.GetFullPath(Path.Combine(baseDir, relative));
+                        if (!destination.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                            throw new InvalidDataException("Недопустимый путь внутри архива.");
+
+                        if (String.IsNullOrEmpty(entry.Name))
+                        {
+                            Directory.CreateDirectory(destination);
+                        }
+                        else
+                        {
+                            Directory.CreateDirectory(Path.GetDirectoryName(destination));
+                            entry.ExtractToFile(destination, true);
+                        }
+                    }
+                }
+
+                if (!File.Exists(adb) || !File.Exists(fastboot))
+                    throw new FileNotFoundException("В загруженном архиве не найдены adb.exe и fastboot.exe.");
+
+                Log("Android Platform-Tools успешно установлены в папку platform-tools.");
+            }
+            catch (Exception ex)
+            {
+                Log("Не удалось автоматически установить Platform-Tools: " + ex.Message);
+                Log("Проверьте интернет и повторно запустите программу.");
+            }
+            finally
+            {
+                try { if (File.Exists(zipPath)) File.Delete(zipPath); } catch { }
+            }
         }
 
         private string FindTool(string name)
