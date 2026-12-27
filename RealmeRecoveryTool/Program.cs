@@ -64,6 +64,7 @@ namespace RealmeRecoveryTool
             AddButton("Выйти из Fastboot", 460, 157, 210, 42, delegate { ExitFastboot(); });
 
             AddButton("Диагностика Recovery Loop", 20, 209, 260, 42, delegate { DiagnoseRecoveryLoop(); });
+            AddButton("Восстановление при залипании", 300, 209, 340, 42, delegate { DiagnoseStuckButtons(); });
 
             installStatus.Text = "ADB/Fastboot: подготовка...";
             installStatus.SetBounds(22, 258, 700, 22);
@@ -435,6 +436,118 @@ namespace RealmeRecoveryTool
 
             status.Text = adbReady ? "Статус: телефон подключён и авторизован (ADB)" : "Статус: ADB-подключение не подтверждено";
             status.ForeColor = adbReady ? Color.DarkGreen : Color.DarkRed;
+        }
+
+        private void DiagnoseStuckButtons()
+        {
+            log.Clear();
+            Log("=== Восстановление при залипании кнопок ===");
+            Log("Проверка только читает доступные сведения. Она не отключает кнопки, не меняет разделы и не стирает данные.");
+
+            string adb = FindTool("adb.exe");
+            string fastboot = FindTool("fastboot.exe");
+            bool adbReady = false;
+            bool fastbootReady = false;
+
+            if (adb != null)
+            {
+                try
+                {
+                    string devices = RunProcess(adb, "devices -l", 12000);
+                    Log("ADB devices -l: " + (String.IsNullOrEmpty(devices) ? "(нет вывода)" : devices));
+                    adbReady = Regex.IsMatch(devices, @"(?m)^\\S+\\s+device(\\s|$)");
+                    if (!adbReady && devices.Contains("unauthorized"))
+                        Log("ADB обнаружил телефон, но доступ не подтверждён на экране Android.");
+                }
+                catch (Exception ex) { Log("ADB: " + ex.Message); }
+            }
+            else Log("ADB не найден.");
+
+            if (fastboot != null)
+            {
+                try
+                {
+                    string devices = RunProcess(fastboot, "devices", 10000);
+                    fastbootReady = !String.IsNullOrEmpty(devices);
+                    Log("Fastboot devices: " + (fastbootReady ? devices : "устройство не обнаружено"));
+                }
+                catch (Exception ex) { Log("Fastboot: " + ex.Message); }
+            }
+            else Log("Fastboot не найден.");
+
+            if (adbReady)
+            {
+                ReadAdbProperty(adb, "ro.bootmode");
+                ReadAdbProperty(adb, "sys.boot_completed");
+                try
+                {
+                    string capabilities = RunProcess(adb, "shell getevent -lp", 10000);
+                    Log("Сведения о доступных устройствах ввода (getevent -lp):");
+                    Log(String.IsNullOrEmpty(capabilities) ? "(пустой ответ)" : capabilities);
+                    if (capabilities.IndexOf("permission denied", StringComparison.OrdinalIgnoreCase) >= 0)
+                        Log("Android запретил чтение событий ввода; это ограничение прав, а не доказательство неисправности.");
+                }
+                catch (Exception ex) { Log("Не удалось прочитать устройства ввода: " + ex.Message); }
+
+                DialogResult sample = MessageBox.Show(
+                    "ADB доступен. Для короткой проверки событий нажмите «Да», затем в течение 7 секунд по одному разу нажмите Volume Up и Volume Down.\n\nПроверка только читает события и автоматически остановится.",
+                    "Проверка кнопок", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+                if (sample == DialogResult.Yes)
+                {
+                    try
+                    {
+                        string events = RunProcessCaptureWindow(adb, "shell getevent -lt", 7000);
+                        Log("События ввода за время проверки:");
+                        Log(String.IsNullOrEmpty(events) ? "(события не получены; Android мог запретить доступ или кнопки не передали событие)" : events);
+                    }
+                    catch (Exception ex) { Log("Проверка событий ввода: " + ex.Message); }
+                }
+            }
+            else if (fastbootReady)
+            {
+                Log("Телефон доступен только в Fastboot. В этом режиме Android-события кнопок обычно недоступны.");
+                ReadFastbootVariable(fastboot, "product");
+            }
+            else
+            {
+                Log("Телефон не доступен через авторизованный ADB или Fastboot.");
+                Log("Если экран Recovery открыт, штатное Recovery может не предоставлять ADB. Это не означает, что телефон сломан.");
+            }
+
+            Log("=== Что делать дальше ===");
+            Log("Если кнопка физически зажата, программная команда из Android не гарантирует блокировку её сигнала на раннем этапе загрузки.");
+            Log("Если ADB доступен и Android загружается, проверьте вывод событий выше. Если доступ запрещён, инструмент не пытается обходить это ограничение.");
+            Log("Для выхода используйте отдельные штатные кнопки «Выйти из Recovery» или «Выйти из Fastboot»; они требуют подтверждения.");
+            Log("Не используйте Wipe data / Factory reset и не запускайте прошивку наугад.");
+            status.Text = "Статус: диагностика кнопок завершена (без изменений телефона)";
+            status.ForeColor = Color.DarkBlue;
+        }
+
+        private string RunProcessCaptureWindow(string file, string args, int timeout)
+        {
+            ProcessStartInfo info = new ProcessStartInfo();
+            info.FileName = file;
+            info.Arguments = args;
+            info.UseShellExecute = false;
+            info.CreateNoWindow = true;
+            info.RedirectStandardOutput = true;
+            info.RedirectStandardError = true;
+            info.StandardOutputEncoding = Encoding.UTF8;
+            info.StandardErrorEncoding = Encoding.UTF8;
+            using (Process p = Process.Start(info))
+            {
+                StringBuilder output = new StringBuilder();
+                p.OutputDataReceived += delegate(object s, DataReceivedEventArgs e) { if (e.Data != null) output.AppendLine(e.Data); };
+                p.ErrorDataReceived += delegate(object s, DataReceivedEventArgs e) { if (e.Data != null) output.AppendLine(e.Data); };
+                p.BeginOutputReadLine();
+                p.BeginErrorReadLine();
+                if (!p.WaitForExit(timeout))
+                {
+                    try { p.Kill(); } catch { }
+                }
+                p.WaitForExit();
+                return output.ToString().Trim();
+            }
         }
 
         private void DiagnoseRecoveryLoop()
