@@ -1,18 +1,18 @@
-#define MyAppName "Realme Recovery Tool"
+#define MyAppName "RecoveryTool"
 #define MyAppVersion "1.1.0"
 #define MyAppPublisher "wrm1ks"
-#define MyAppExeName "RealmeRecoveryTool.exe"
+#define MyAppExeName "RecoveryTool.exe"
 
 [Setup]
 AppId={{B1A87B73-3D21-4A8B-9C3F-6F2F1B40A9D2}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-DefaultDirName={autopf}\Realme Recovery Tool
+DefaultDirName={autopf}\RecoveryTool
 DefaultGroupName={#MyAppName}
 UninstallDisplayName={#MyAppName}
 OutputDir=..\dist
-OutputBaseFilename=RealmeRecoveryTool_Setup
+OutputBaseFilename=RecoveryTool_Setup
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern
@@ -29,11 +29,11 @@ Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 Name: "desktopicon"; Description: "Создать ярлык на рабочем столе"; GroupDescription: "Дополнительные ярлыки:"; Flags: unchecked
 
 [Files]
-Source: "..\RealmeRecoveryTool\bin\Release\RealmeRecoveryTool.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\RealmeRecoveryTool\bin\Release\RecoveryTool.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Realme Recovery Tool"; Filename: "{app}\{#MyAppExeName}"
+Name: "{group}\RecoveryTool"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\Realme Recovery Tool"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "Запустить Realme Recovery Tool"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "Запустить RecoveryTool"; Flags: postinstall nowait skipifsilent
