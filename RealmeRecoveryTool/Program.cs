@@ -34,7 +34,7 @@ namespace RealmeRecoveryTool
         private Button installButton;
         private Button stopButton;
         private BackgroundWorker installWorker;
-        private const string PlatformToolsUrl = "https://dl.google.com/android/repository/platform-tools-latest-windows.zip";
+        private const string PlatformToolsUrl = "https://dl.google.com/android/repository/platform-tools_r34.0.4-windows.zip";
 
         private readonly Panel contentPanel = new Panel();
 
@@ -315,7 +315,7 @@ namespace RealmeRecoveryTool
             return Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "RealmeRecoveryTool",
-                "platform-tools");
+                "platform-tools-win7");
         }
 
         private string GetPartialZipPath()
@@ -324,7 +324,7 @@ namespace RealmeRecoveryTool
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "RealmeRecoveryTool");
             Directory.CreateDirectory(folder);
-            return Path.Combine(folder, "platform-tools-latest-windows.zip.part");
+            return Path.Combine(folder, "platform-tools-r34.0.4-windows.zip.part");
         }
 
         private void StartPlatformToolsInstall()
@@ -332,7 +332,7 @@ namespace RealmeRecoveryTool
             if (installWorker != null && installWorker.IsBusy) return;
 
             DialogResult permission = MessageBox.Show(
-                "Разрешить загрузку и распаковку официальных Android Platform-Tools (ADB и Fastboot) с серверов Google?\\n\\n" +
+                "Разрешить загрузку и распаковку Android Platform-Tools 34.0.4 (ADB и Fastboot) с официального сервера Google?\\n\\n" +
                 "Файлы будут сохранены только в папке LocalAppData\\RealmeRecoveryTool.\\n" +
                 "Системные файлы Windows и данные телефона не изменяются.\\n\\nПродолжить?",
                 "Разрешение на установку компонентов",
@@ -530,9 +530,9 @@ namespace RealmeRecoveryTool
         {
             string baseDir = AppDomain.CurrentDomain.BaseDirectory;
             string[] candidates = {
+                Path.Combine(GetToolsDirectory(), name),
                 Path.Combine(baseDir, name),
-                Path.Combine(baseDir, "platform-tools", name),
-                Path.Combine(GetToolsDirectory(), name)
+                Path.Combine(baseDir, "platform-tools-win7", name)
             };
             foreach (string candidate in candidates)
                 if (File.Exists(candidate)) return candidate;
