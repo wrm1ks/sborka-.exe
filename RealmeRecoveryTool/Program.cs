@@ -200,7 +200,7 @@ namespace RealmeRecoveryTool
             AddButton(connectionTab, "Проверить подключение", 22, 118, 300, 48, delegate { CheckConnection(); });
             Panel connectionCard = CreateCard();
             connectionCard.SetBounds(22, 190, 830, 420);
-            connectionCard.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right);
+            connectionCard.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             connectionCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             connectionTab.Controls.Add(connectionCard);
             Label connectionNote = new Label();
