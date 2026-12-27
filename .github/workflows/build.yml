@@ -17,7 +17,7 @@ jobs:
         shell: pwsh
         run: |
           $project = "RealmeRecoveryTool/RealmeRecoveryTool.csproj"
-          msbuild $project /m /p:Configuration=Release /p:Platform=x86 /verbosity:minimal
+          msbuild $project /restore /m /p:Configuration=Release /p:Platform=x86 /verbosity:minimal
           if (!(Test-Path "RealmeRecoveryTool/bin/Release/RealmeRecoveryTool.exe")) {
             throw "EXE was not produced"
           }
