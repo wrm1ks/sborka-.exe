@@ -36,72 +36,197 @@ namespace RealmeRecoveryTool
         private BackgroundWorker installWorker;
         private const string PlatformToolsUrl = "https://dl.google.com/android/repository/platform-tools-latest-windows.zip";
 
+        private readonly Panel contentPanel = new Panel();
+
         public MainForm()
         {
-            Text = "Realme Recovery Tool — проверка подключения";
-            MinimumSize = new Size(720, 650);
-            Size = new Size(800, 730);
+            Text = "Realme Recovery Tool";
+            MinimumSize = new Size(1000, 760);
+            Size = new Size(1120, 820);
             StartPosition = FormStartPosition.CenterScreen;
-            BackColor = Color.FromArgb(245, 246, 250);
+            BackColor = Color.FromArgb(17, 15, 31);
             Font = new Font("Segoe UI", 9F);
+            ForeColor = Color.FromArgb(238, 235, 250);
 
-            Label title = new Label();
-            title.Text = "Проверка телефона";
-            title.Font = new Font("Segoe UI", 17F, FontStyle.Bold);
-            title.SetBounds(20, 15, 650, 38);
-            Controls.Add(title);
+            Panel sidebar = new Panel();
+            sidebar.BackColor = Color.FromArgb(25, 21, 43);
+            sidebar.SetBounds(0, 0, 205, 820);
+            sidebar.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
+            Controls.Add(sidebar);
 
-            status.Text = "Статус: проверка ещё не выполнялась";
-            status.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            status.SetBounds(22, 62, 690, 28);
-            Controls.Add(status);
+            Label brandMark = new Label();
+            brandMark.Text = "R";
+            brandMark.Font = new Font("Segoe UI", 22F, FontStyle.Bold);
+            brandMark.ForeColor = Color.White;
+            brandMark.BackColor = Color.FromArgb(116, 79, 220);
+            brandMark.TextAlign = ContentAlignment.MiddleCenter;
+            brandMark.SetBounds(22, 24, 46, 46);
+            sidebar.Controls.Add(brandMark);
 
-            AddButton("Проверить подключение", 20, 105, 210, 42, delegate { CheckConnection(); });
-            AddButton("Перезагрузить Android", 240, 105, 210, 42, delegate { RunAdb("reboot"); });
-            AddButton("Открыть Recovery", 460, 105, 210, 42, delegate { RunAdb("reboot recovery"); });
-            AddButton("Открыть Fastboot", 20, 157, 210, 42, delegate { RunAdb("reboot bootloader"); });
-            AddButton("Выйти из Recovery", 240, 157, 210, 42, delegate { ExitRecovery(); });
-            AddButton("Выйти из Fastboot", 460, 157, 210, 42, delegate { ExitFastboot(); });
+            Label brand = new Label();
+            brand.Text = "REALME";
+            brand.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
+            brand.ForeColor = Color.White;
+            brand.SetBounds(80, 25, 110, 22);
+            sidebar.Controls.Add(brand);
 
-            AddButton("Диагностика Recovery Loop", 20, 209, 260, 42, delegate { DiagnoseRecoveryLoop(); });
-            AddButton("Восстановление при залипании", 300, 209, 340, 42, delegate { DiagnoseStuckButtons(); });
+            Label brandSub = new Label();
+            brandSub.Text = "RECOVERY TOOL";
+            brandSub.Font = new Font("Segoe UI", 7.5F, FontStyle.Bold);
+            brandSub.ForeColor = Color.FromArgb(160, 148, 190);
+            brandSub.SetBounds(81, 48, 112, 18);
+            sidebar.Controls.Add(brandSub);
 
-            installStatus.Text = "ADB/Fastboot: подготовка...";
-            installStatus.SetBounds(22, 258, 700, 22);
-            Controls.Add(installStatus);
+            Label navCaption = new Label();
+            navCaption.Text = "РАБОЧЕЕ ПРОСТРАНСТВО";
+            navCaption.Font = new Font("Segoe UI", 7F, FontStyle.Bold);
+            navCaption.ForeColor = Color.FromArgb(125, 115, 157);
+            navCaption.SetBounds(20, 112, 175, 20);
+            sidebar.Controls.Add(navCaption);
 
-            installProgress.SetBounds(22, 283, 710, 22);
+            AddNavItem(sidebar, "▣   Обзор", 20, true);
+            AddNavItem(sidebar, "⌁   Подключение", 66, false);
+            AddNavItem(sidebar, "⚙   Диагностика", 112, false);
+            AddNavItem(sidebar, "↓   Инструменты", 158, false);
+
+            Panel sidebarBottom = new Panel();
+            sidebarBottom.BackColor = Color.FromArgb(36, 30, 59);
+            sidebarBottom.SetBounds(14, 700, 177, 72);
+            sidebarBottom.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            sidebar.Controls.Add(sidebarBottom);
+
+            Label version = new Label();
+            version.Text = "DESKTOP EDITION";
+            version.Font = new Font("Segoe UI", 7F, FontStyle.Bold);
+            version.ForeColor = Color.FromArgb(157, 145, 190);
+            version.SetBounds(12, 12, 150, 17);
+            sidebarBottom.Controls.Add(version);
+
+            Label safe = new Label();
+            safe.Text = "●  Безопасный режим";
+            safe.Font = new Font("Segoe UI", 8F);
+            safe.ForeColor = Color.FromArgb(117, 207, 166);
+            safe.SetBounds(12, 34, 155, 20);
+            sidebarBottom.Controls.Add(safe);
+
+            contentPanel.BackColor = Color.FromArgb(17, 15, 31);
+            contentPanel.SetBounds(205, 0, 900, 820);
+            contentPanel.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            contentPanel.AutoScroll = true;
+            Controls.Add(contentPanel);
+
+            Label pageTitle = new Label();
+            pageTitle.Text = "Панель управления";
+            pageTitle.Font = new Font("Segoe UI", 21F, FontStyle.Bold);
+            pageTitle.ForeColor = Color.White;
+            pageTitle.SetBounds(28, 22, 550, 40);
+            contentPanel.Controls.Add(pageTitle);
+
+            Label pageSub = new Label();
+            pageSub.Text = "Подключение, диагностика и обслуживание устройства";
+            pageSub.Font = new Font("Segoe UI", 9F);
+            pageSub.ForeColor = Color.FromArgb(155, 148, 179);
+            pageSub.SetBounds(31, 63, 650, 22);
+            contentPanel.Controls.Add(pageSub);
+
+            Panel statusCard = CreateCard();
+            statusCard.SetBounds(28, 100, 830, 82);
+            statusCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            contentPanel.Controls.Add(statusCard);
+
+            Label statusCaption = new Label();
+            statusCaption.Text = "СОСТОЯНИЕ УСТРОЙСТВА";
+            statusCaption.Font = new Font("Segoe UI", 7.5F, FontStyle.Bold);
+            statusCaption.ForeColor = Color.FromArgb(157, 146, 190);
+            statusCaption.SetBounds(18, 12, 250, 18);
+            statusCard.Controls.Add(statusCaption);
+
+            status.Text = "Ожидание проверки подключения";
+            status.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
+            status.ForeColor = Color.FromArgb(226, 220, 244);
+            status.SetBounds(18, 35, 780, 28);
+            statusCard.Controls.Add(status);
+
+            Label actionsTitle = CreateSectionTitle("БЫСТРЫЕ ДЕЙСТВИЯ");
+            actionsTitle.SetBounds(30, 198, 400, 22);
+            contentPanel.Controls.Add(actionsTitle);
+
+            AddButton("Проверить подключение", 28, 228, 260, 48, delegate { CheckConnection(); });
+            AddButton("Перезагрузить Android", 300, 228, 260, 48, delegate { RunAdb("reboot"); });
+            AddButton("Открыть Recovery", 572, 228, 286, 48, delegate { RunAdb("reboot recovery"); });
+
+            AddButton("Открыть Fastboot", 28, 286, 260, 48, delegate { RunAdb("reboot bootloader"); });
+            AddButton("Выйти из Recovery", 300, 286, 260, 48, delegate { ExitRecovery(); });
+            AddButton("Выйти из Fastboot", 572, 286, 286, 48, delegate { ExitFastboot(); });
+
+            Label diagTitle = CreateSectionTitle("ДИАГНОСТИКА");
+            diagTitle.SetBounds(30, 354, 400, 22);
+            contentPanel.Controls.Add(diagTitle);
+
+            AddButton("Диагностика Recovery Loop", 28, 384, 400, 46, delegate { DiagnoseRecoveryLoop(); });
+            AddButton("Проверка залипания кнопок", 442, 384, 416, 46, delegate { DiagnoseStuckButtons(); });
+
+            Label toolsTitle = CreateSectionTitle("ADB / FASTBOOT — ИНСТРУМЕНТЫ");
+            toolsTitle.SetBounds(30, 450, 450, 22);
+            contentPanel.Controls.Add(toolsTitle);
+
+            Panel toolsCard = CreateCard();
+            toolsCard.SetBounds(28, 480, 830, 112);
+            toolsCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            contentPanel.Controls.Add(toolsCard);
+
+            installStatus.Text = "Подготовка Platform-Tools...";
+            installStatus.ForeColor = Color.FromArgb(220, 214, 239);
+            installStatus.SetBounds(16, 10, 790, 20);
+            toolsCard.Controls.Add(installStatus);
+
+            installProgress.SetBounds(16, 36, 795, 12);
             installProgress.Minimum = 0;
             installProgress.Maximum = 100;
             installProgress.Value = 0;
-            Controls.Add(installProgress);
+            installProgress.BackColor = Color.FromArgb(48, 41, 69);
+            toolsCard.Controls.Add(installProgress);
 
             installButton = new Button();
             installButton.Text = "Установить / продолжить";
-            installButton.SetBounds(22, 312, 190, 34);
+            installButton.SetBounds(16, 62, 195, 34);
+            StyleButton(installButton, true);
             installButton.Click += delegate { StartPlatformToolsInstall(); };
-            Controls.Add(installButton);
+            toolsCard.Controls.Add(installButton);
 
             stopButton = new Button();
             stopButton.Text = "Остановить загрузку";
-            stopButton.SetBounds(222, 312, 180, 34);
+            stopButton.SetBounds(222, 62, 180, 34);
+            StyleButton(stopButton, false);
             stopButton.Enabled = false;
             stopButton.Click += delegate { StopPlatformToolsInstall(); };
-            Controls.Add(stopButton);
+            toolsCard.Controls.Add(stopButton);
 
             Label note = new Label();
-            note.Text = "Диагностика только читает состояние подключения и свойства системы — ничего не прошивает и не стирает.";
-            note.SetBounds(22, 352, 710, 28);
-            Controls.Add(note);
+            note.Text = "Диагностика работает в режиме чтения: программа не прошивает устройство и не стирает данные.";
+            note.ForeColor = Color.FromArgb(150, 143, 174);
+            note.SetBounds(414, 67, 395, 28);
+            toolsCard.Controls.Add(note);
+
+            Label logTitle = CreateSectionTitle("ЖУРНАЛ СОБЫТИЙ");
+            logTitle.SetBounds(30, 608, 400, 22);
+            contentPanel.Controls.Add(logTitle);
+
+            Panel logCard = CreateCard();
+            logCard.SetBounds(28, 638, 830, 145);
+            logCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            contentPanel.Controls.Add(logCard);
 
             log.Multiline = true;
             log.ReadOnly = true;
             log.ScrollBars = ScrollBars.Vertical;
-            log.Font = new Font("Consolas", 9F);
-            log.BackColor = Color.White;
-            log.SetBounds(20, 385, 740, 300);
+            log.BorderStyle = BorderStyle.None;
+            log.Font = new Font("Consolas", 8.5F);
+            log.ForeColor = Color.FromArgb(211, 205, 230);
+            log.BackColor = Color.FromArgb(29, 25, 47);
+            log.SetBounds(14, 12, 800, 120);
             log.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-            Controls.Add(log);
+            logCard.Controls.Add(log);
 
             Log("Проверяю Android Platform-Tools...");
             if (FindTool("adb.exe") != null && FindTool("fastboot.exe") != null)
@@ -119,13 +244,54 @@ namespace RealmeRecoveryTool
             Log("Подключите телефон USB-кабелем, разблокируйте его и подтвердите запрос «Разрешить USB-отладку».");
         }
 
+        private Panel CreateCard()
+        {
+            Panel panel = new Panel();
+            panel.BackColor = Color.FromArgb(29, 25, 47);
+            return panel;
+        }
+
+        private Label CreateSectionTitle(string caption)
+        {
+            Label label = new Label();
+            label.Text = caption;
+            label.Font = new Font("Segoe UI", 8F, FontStyle.Bold);
+            label.ForeColor = Color.FromArgb(165, 153, 202);
+            return label;
+        }
+
+        private void AddNavItem(Panel parent, string caption, int y, bool selected)
+        {
+            Label item = new Label();
+            item.Text = caption;
+            item.Font = new Font("Segoe UI", 9F, selected ? FontStyle.Bold : FontStyle.Regular);
+            item.ForeColor = selected ? Color.White : Color.FromArgb(169, 160, 192);
+            item.BackColor = selected ? Color.FromArgb(83, 58, 145) : Color.Transparent;
+            item.TextAlign = ContentAlignment.MiddleLeft;
+            item.Padding = new Padding(12, 0, 0, 0);
+            item.SetBounds(12, 154 + y - 154, 181, 38);
+            parent.Controls.Add(item);
+        }
+
+        private void StyleButton(Button button, bool primary)
+        {
+            button.FlatStyle = FlatStyle.Flat;
+            button.FlatAppearance.BorderSize = 1;
+            button.FlatAppearance.BorderColor = primary ? Color.FromArgb(132, 99, 225) : Color.FromArgb(75, 65, 103);
+            button.BackColor = primary ? Color.FromArgb(105, 72, 196) : Color.FromArgb(42, 36, 65);
+            button.ForeColor = Color.White;
+            button.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            button.Cursor = Cursors.Hand;
+        }
+
         private void AddButton(string caption, int x, int y, int w, int h, Action action)
         {
             Button b = new Button();
             b.Text = caption;
             b.SetBounds(x, y, w, h);
+            StyleButton(b, caption == "Проверить подключение" || caption == "Открыть Recovery");
+            contentPanel.Controls.Add(b);
             b.Click += delegate { action(); };
-            Controls.Add(b);
         }
 
         private void Log(string value)
