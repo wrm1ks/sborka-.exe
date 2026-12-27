@@ -51,10 +51,12 @@ namespace RealmeRecoveryTool
             AddButton("Перезагрузить Android", 240, 105, 210, 42, delegate { RunAdb("reboot"); });
             AddButton("Открыть Recovery", 460, 105, 210, 42, delegate { RunAdb("reboot recovery"); });
             AddButton("Открыть Fastboot", 20, 157, 210, 42, delegate { RunAdb("reboot bootloader"); });
+            AddButton("Выйти из Recovery", 240, 157, 210, 42, delegate { ExitRecovery(); });
+            AddButton("Выйти из Fastboot", 460, 157, 210, 42, delegate { ExitFastboot(); });
 
             Label note = new Label();
-            note.Text = "Команды перезагрузки доступны только при статусе ADB: device. Они не стирают данные.";
-            note.SetBounds(240, 163, 470, 34);
+            note.Text = "Выход из Recovery требует ADB в самой Recovery; выход из Fastboot выполняется командой fastboot reboot.";
+            note.SetBounds(22, 207, 690, 34);
             Controls.Add(note);
 
             log.Multiline = true;
@@ -62,7 +64,7 @@ namespace RealmeRecoveryTool
             log.ScrollBars = ScrollBars.Vertical;
             log.Font = new Font("Consolas", 9F);
             log.BackColor = Color.White;
-            log.SetBounds(20, 215, 690, 290);
+            log.SetBounds(20, 250, 690, 255);
             log.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             Controls.Add(log);
 
@@ -184,6 +186,72 @@ namespace RealmeRecoveryTool
 
             status.Text = adbReady ? "Статус: телефон подключён и авторизован (ADB)" : "Статус: ADB-подключение не подтверждено";
             status.ForeColor = adbReady ? Color.DarkGreen : Color.DarkRed;
+        }
+
+        private void ExitRecovery()
+        {
+            string path = FindTool("adb.exe");
+            if (path == null)
+            {
+                MessageBox.Show("Не найден adb.exe. Для выхода из Recovery через ПК нужен ADB.", "ADB не найден", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            try
+            {
+                string state = RunProcess(path, "get-state", 10000).Trim();
+                if (!state.Equals("device", StringComparison.OrdinalIgnoreCase))
+                {
+                    MessageBox.Show(
+                        "Телефон не предоставляет ADB-доступ в текущем Recovery. Это нормально для некоторых штатных Recovery.\n\n" +
+                        "На телефоне выберите Reboot / Перезагрузка, затем Reboot to system / Перезагрузить в систему. " +
+                        "Не выбирайте Wipe data.",
+                        "ADB в Recovery недоступен", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    Log("Выход из Recovery через ADB невозможен: устройство не авторизовано/не предоставляет ADB shell.");
+                    return;
+                }
+
+                DialogResult confirm = MessageBox.Show(
+                    "Отправить adb reboot, чтобы перезагрузить телефон из Recovery в обычную систему? Данные не стираются.",
+                    "Выход из Recovery", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                if (confirm != DialogResult.Yes) return;
+
+                Log("Отправляю adb reboot из Recovery...");
+                Log(RunProcess(path, "reboot", 15000));
+                Log("Команда перезагрузки отправлена.");
+            }
+            catch (Exception ex) { Log("Не удалось выйти из Recovery: " + ex.Message); }
+        }
+
+        private void ExitFastboot()
+        {
+            string path = FindTool("fastboot.exe");
+            if (path == null)
+            {
+                MessageBox.Show("Не найден fastboot.exe. Поместите его рядом с программой или в platform-tools.", "Fastboot не найден", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            try
+            {
+                string devices = RunProcess(path, "devices", 10000).Trim();
+                if (String.IsNullOrEmpty(devices))
+                {
+                    MessageBox.Show("Fastboot не обнаружил телефон. Проверьте USB-кабель и драйвер Fastboot.", "Устройство не найдено", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    Log("Выход из Fastboot отменён: fastboot devices не обнаружил устройство.");
+                    return;
+                }
+
+                DialogResult confirm = MessageBox.Show(
+                    "Перезагрузить телефон из Fastboot в обычную систему командой fastboot reboot? Данные не стираются.",
+                    "Выход из Fastboot", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                if (confirm != DialogResult.Yes) return;
+
+                Log("Выполняю: fastboot reboot");
+                string result = RunProcess(path, "reboot", 20000);
+                Log(String.IsNullOrEmpty(result) ? "Fastboot принял команду перезагрузки." : result);
+            }
+            catch (Exception ex) { Log("Не удалось выйти из Fastboot: " + ex.Message); }
         }
 
         private void RunAdb(string command)
