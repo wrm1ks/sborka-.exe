@@ -1,0 +1,28 @@
+name: Build Realme Recovery Tool
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build EXE
+        shell: pwsh
+        run: |
+          $project = "RealmeRecoveryTool/RealmeRecoveryTool.csproj"
+          msbuild $project /m /p:Configuration=Release /p:Platform=x86 /verbosity:minimal
+          if (!(Test-Path "RealmeRecoveryTool/bin/Release/RealmeRecoveryTool.exe")) {
+            throw "EXE was not produced"
+          }
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: RealmeRecoveryTool-Windows
+          path: RealmeRecoveryTool/bin/Release/RealmeRecoveryTool.exe
+          if-no-files-found: error
+          retention-days: 30
